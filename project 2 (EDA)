@@ -1,0 +1,85 @@
+import pandas as pd
+import numpy as np
+
+def run_exploratory_data_analysis(input_file_path):
+    print("=== STARTING EXPLORATORY DATA ANALYSIS (EDA) ===")
+    
+    # Step 1: Raw Data Load karna (Input)
+    try:
+        df = pd.read_csv(input_file_path)
+        print("Dataset loaded successfully. Shape: " + str(df.shape))
+    except FileNotFoundError:
+        print("Warning: Input CSV not found. Generating synthetic dataset for EDA...")
+        # Slides ke mutabik dummy dataset banana (ID, Timestamp, Location, Value, Status)
+        data = {
+            'ID': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            'Timestamp': ['2023-10-27T10:00:00Z', '2023-10-27T10:05:00Z', 'INVALID', '2023-10-27T10:10:00Z', '2023-10-27T10:15:00Z', '2023-10-27T10:20:00Z', '2023-10-27T10:25:00Z', '2023-10-27T10:30:00Z', '2023-10-27T10:35:00Z', '2023-10-27T10:40:00Z'],
+            'Location': ['New York', 'London', 'London', 'Tokyo', 'Paris', 'Berlin', 'Berlin', 'New York', 'Sydney', 'New York'],
+            'Value': [1200, 850, np.nan, 3100, 1500, 900, 950, 5000, 1100, np.nan], # 5000 is an outlier
+            'Status': ['Valid', 'Valid', 'Valid', 'Valid', 'Error', 'Valid', 'Valid', 'Alert', 'Valid', 'Valid']
+        }
+        df = pd.DataFrame(data)
+        print("Synthetic Dataset generated. Shape: " + str(df.shape))
+
+    print("\n--- DIAGNOSTIC: DATA COMPLETENESS AND QUALITY ---")
+    total_records = len(df)
+    missing_values = df.isnull().sum()
+    
+    # Completeness percent nikalna
+    for column in df.columns:
+        missing_count = missing_values[column]
+        completeness_pct = ((total_records - missing_count) / total_records) * 100
+        print("Column: " + column + " | Missing: " + str(missing_count) + " | Completeness: " + str(round(completeness_pct, 2)) + "%")
+
+    print("\n--- DESCRIPTIVE STATISTICS (CENTER OF GRAVITY) ---")
+    # Basic statistics calculate karna (Mean, Median, Count, etc.)
+    if 'Value' in df.columns:
+        val_count = df['Value'].count()
+        val_mean = df['Value'].mean()
+        val_median = df['Value'].median()
+        val_min = df['Value'].min()
+        val_max = df['Value'].max()
+        
+        print("Metric: Value")
+        print("Count (Valid Records): " + str(val_count))
+        print("Mean (Average Value): " + str(round(val_mean, 2)))
+        print("Median (Middle Value - The Truth): " + str(val_median))
+        print("Range: " + str(val_min) + " to " + str(val_max))
+
+    print("\n--- OUTLIER DETECTION (THE BOXPLOT METRIC) ---")
+    # IQR (Interquartile Range) method se outliers check karna
+    if 'Value' in df.columns:
+        # Numeric values filter karna bina NaNs ke
+        numeric_values = df['Value'].dropna()
+        
+        q1 = np.percentile(numeric_values, 25)
+        q3 = np.percentile(numeric_values, 75)
+        iqr = q3 - q1
+        
+        lower_bound = q1 - (1.5 * iqr)
+        upper_bound = q3 + (1.5 * iqr)
+        
+        print("First Quartile (Q1): " + str(q1))
+        print("Third Quartile (Q3): " + str(q3))
+        print("Interquartile Range (IQR): " + str(iqr))
+        print("Expected Range (Whiskers): " + str(lower_bound) + " to " + str(upper_bound))
+        
+        # Outliers identify karna
+        outliers = df[(df['Value'] < lower_bound) | (df['Value'] > upper_bound)]
+        print("Number of outliers identified: " + str(len(outliers)))
+        if len(outliers) > 0:
+            print("Outlier Records:")
+            print(outliers[['ID', 'Location', 'Value']])
+
+    print("\n--- CATEGORICAL TRENDS (LOCATION ANALYSIS) ---")
+    # Har location par check karna
+    if 'Location' in df.columns:
+        location_counts = df['Location'].value_counts()
+        print("Record distribution by Location:")
+        for loc, count in location_counts.items():
+            print("Location: " + str(loc) + " | Count: " + str(count))
+
+    print("\n=== EDA PIPELINE COMPLETED SUCCESSFULLY ===")
+
+if __name__ == "__main__":
+    run_exploratory_data_analysis("raw_dataset_p2.csv")
