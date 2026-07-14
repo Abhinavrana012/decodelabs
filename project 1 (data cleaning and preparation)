@@ -1,0 +1,96 @@
+import pandas as pd
+import numpy as np
+
+def run_data_cleaning_pipeline(input_file_path, output_file_path):
+    print("=== Starting Data Cleaning Pipeline ===")
+    
+    # Raw Data Load karna
+    try:
+        df = pd.read_csv(input_file_path)
+        print("Data Loaded successfully. Shape: " + str(df.shape))
+    except FileNotFoundError:
+        print("Warning: Input file not found. Creating a synthetic dataset for demonstration...")
+        # Demo ke liye ek dummy dataset banana
+        data = {
+            'Order_ID': [44902, 44902, 44903, 44904, 44905, 44905],
+            'Product': ['Nexus-X', 'Nexus-X', 'Laptop', 'Tablet', 'Mobile', 'Mobile'],
+            'Qty': [3, 3, np.nan, 1, 2, 2],
+            'Value': [1499.97, 1499.97, 85000.00, np.nan, 25000.50, 25000.50],
+            'Status': ['Processing', 'Processing', 'Delivered', 'Pending', 'Shipped', 'Shipped'],
+            'Timestamp': ['2024-01-15T14:32:21Z', '2024-01-15T14:32:21Z', '16-01-2024', '2024/01/17', '2024-01-18 10:00:00', '2024-01-18 10:00:00'],
+            'City': ['Bangalore', 'Bangalore', 'Bengaluru', 'BLR', ' MUMBAI ', 'mumbai']
+        }
+        df = pd.DataFrame(data)
+        print("Synthetic Data Created. Shape: " + str(df.shape))
+
+    print("\n--- PHASE 1: STRATEGIC IMPUTATION ---")
+    # 1. 'Qty' ke liye Median ka use karna
+    if 'Qty' in df.columns:
+        qty_median = df['Qty'].median()
+        df['Qty'] = df['Qty'].fillna(qty_median)
+        print("Imputed missing values in Qty using Median: " + str(qty_median))
+
+    # 2. 'Value' ke liye Median ka use karna
+    if 'Value' in df.columns:
+        value_median = df['Value'].median()
+        df['Value'] = df['Value'].fillna(value_median)
+        print("Imputed missing values in Value using Median: " + str(value_median))
+
+
+    print("\n--- PHASE 2: THE INTEGRITY AUDIT ---")
+    # Duplicate Orders ko hatana
+    initial_rows = len(df)
+    
+    # 'Order_ID' ke adhar par duplicates hatana
+    df = df.drop_duplicates(subset=['Order_ID'], keep='first')
+    
+    removed_rows = initial_rows - len(df)
+    print("Checked for duplicates using Group By logic on Order_ID.")
+    print("Removed " + str(removed_rows) + " duplicate rows. Cleaned Data Shape: " + str(df.shape))
+
+
+    print("\n--- PHASE 3: SPEAK ONE LANGUAGE ---")
+    # 1. City names ko Standardize karna
+    if 'City' in df.columns:
+        df['City'] = df['City'].astype(str).str.strip().str.lower()
+        
+        # Mapping Dictionary
+        city_mapping = {
+            'blr': 'Bengaluru',
+            'bangalore': 'Bengaluru',
+            'bengaluru': 'Bengaluru',
+            'mumbai': 'Mumbai'
+        }
+        df['City'] = df['City'].map(city_mapping).fillna(df['City'].str.title())
+        print("Standardized City names to unified taxonomy (Bengaluru, Mumbai).")
+
+    # 2. Date Formats ko ISO 8601 (YYYY-MM-DD) me badalna
+    if 'Timestamp' in df.columns:
+        df['Timestamp'] = pd.to_datetime(df['Timestamp'], errors='coerce').dt.strftime('%Y-%m-%d')
+        print("Standardized Date/Time formats to ISO 8601 (YYYY-MM-DD).")
+
+    # 3. Numeric Precision ko 2 decimal places par lock karna
+    if 'Value' in df.columns:
+        df['Value'] = df['Value'].round(2)
+        print("Rounded Value float precision to exactly 2 decimal places.")
+
+
+    print("\n--- VERIFICATION GATE (0 PERCENT ERROR RATE CHECK) ---")
+    # Duplicate aur null dates check karna
+    duplicate_count = df.duplicated(subset=['Order_ID']).sum()
+    null_dates = df['Timestamp'].isnull().sum()
+    
+    if duplicate_count == 0 and null_dates == 0:
+        print("Success: Verification Gate Passed! 0 percent Error Rate on Unique IDs and Date Formats.")
+    else:
+        print("Warning: Gate failed. Duplicates: " + str(duplicate_count) + ", Missing Dates: " + str(null_dates))
+
+
+    # Cleaned Data ko CSV me save karna
+    df.to_csv(output_file_path, index=False)
+    print("\nCleaned data saved successfully to: " + str(output_file_path))
+    print("=== Pipeline Completed Successfully ===")
+
+# Pipeline ko run karna
+if __name__ == "__main__":
+    run_data_cleaning_pipeline("raw_sales_data.csv", "cleaned_sales_data.csv")
